@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RBSS Interactive Vocabulary - TV Mode</title>
+    
+    <!-- Google Fonts: TH Sarabun -->
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#2196F3', // สีฟ้าหลักราษฎร์บำรุงศิลป์
+                        secondary: '#FFC107', // สีเหลืองรอง
+                        dark: '#1565C0',
+                        light: '#E3F2FD'
+                    },
+                    fontFamily: {
+                        sans: ['Sarabun', 'sans-serif'], // ใช้ TH Sarabun เป็นหลัก
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <!-- SheetJS สำหรับอ่านและสร้างไฟล์ Excel -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+    <style>
+        body { 
+            font-family: 'Sarabun', sans-serif; 
+            background-color: #f0f8ff;
+            background-image: radial-gradient(#e0f2fe 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+        
+        /* สไตล์สำหรับกล่องหน้า TV ให้ดูมีมิติ */
+        .tv-glass-card {
+            background: rgba(255, 255, 255, 0.98);
+            border-radius: 2rem;
+            box-shadow: 0 25px 50px -12px rgba(33, 150, 243, 0.25);
+            border: 2px solid rgba(255, 255, 255, 0.5);
+        }
+
+        .fade-in { animation: fadeIn 0.4s ease-out; }
+        @keyframes fadeIn { 
+            from { opacity: 0; transform: translateY(15px); } 
+            to { opacity: 1; transform: translateY(0); } 
+        }
+
+        /* Scrollbar อ่อนๆ */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb { background: #90caf9; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #2196F3; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col text-gray-800">
+
+    <nav class="bg-primary text-white shadow-lg sticky top-0 z-40">
+        <div class="max-w-[95%] mx-auto px-4 h-16 flex justify-between items-center">
+            <div class="flex items-center cursor-pointer transform transition hover:scale-105" onclick="app.navigate('home')">
+                <div class="bg-white text-primary rounded-full w-10 h-10 flex items-center justify-center font-bold text-2xl mr-3 border-2 border-secondary shadow-sm">R</div>
+                <div>
+                    <h1 class="font-bold text-xl tracking-wide">โรงเรียนราษฎร์บำรุงศิลป์</h1>
+                    <p class="text-xs text-blue-100 hidden md:block">RBSS Interactive Vocabulary Learning</p>
+                </div>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="app.navigate('home')" class="hover:bg-dark px-3 py-2 rounded-lg text-lg font-medium transition flex items-center gap-2">
+                    🏠 หน้าแรก
+                </button>
+                <button onclick="app.navigate('dashboard')" class="bg-secondary text-yellow-900 hover:bg-yellow-500 px-4 py-2 rounded-lg text-lg font-bold shadow-sm transition flex items-center gap-2">
+                    ⚙️ เมนูผู้สอน
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="flex-grow w-full px-4 py-6 relative">
+
+        <div id="view-home" class="view-section fade-in max-w-6xl mx-auto">
+            <div class="text-center mb-8">
+                <h2 class="text-4xl font-bold text-primary mb-3 drop-shadow-sm">เลือกหมวดหมู่วิชาที่ต้องการ</h2>
+                <p class="text-xl text-gray-600">สื่อการสอนคำศัพท์สำหรับขึ้นจอโปรเจกเตอร์และทีวี</p>
+            </div>
+            
+            <div id="subject-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- รายการวิชา -->
+            </div>
+        </div>
+
+        <div id="view-learn" class="view-section hidden fade-in max-w-[85%] mx-auto w-full">
+            <div class="flex justify-between items-center mb-4">
+                <button onclick="app.navigate('home')" class="text-gray-500 hover:text-primary text-xl font-bold transition flex items-center gap-2">
+                    ◀ กลับหน้าแรก
+                </button>
+                <div class="flex items-center gap-3">
+                    <div class="text-xl font-bold bg-blue-100 text-blue-800 px-5 py-1.5 rounded-full border border-blue-200" id="learn-subject-badge">
+                        วิชา
+                    </div>
+                </div>
+            </div>
+
+            <!-- กล่องคำศัพท์ขนาดใหญ่สำหรับ TV (ปรับลดลง 30%) -->
+            <div class="tv-glass-card p-8 md:p-12 text-center relative mb-6 min-h-[45vh] flex flex-col justify-center border-t-8 border-primary">
+                
+                <div class="absolute top-4 left-1/2 transform -translate-x-1/2">
+                    <span class="text-lg text-gray-500 font-bold bg-gray-100 px-5 py-1.5 rounded-full shadow-inner border border-gray-200" id="learn-counter">
+                        ลำดับที่ : 1 / 100
+                    </span>
+                </div>
+
+                <!-- คำศัพท์หลัก -->
+                <div class="mt-6 mb-8">
+                    <h2 class="text-5xl md:text-6xl lg:text-[96px] font-extrabold text-gray-900 mb-4 leading-tight break-words drop-shadow-md" id="learn-word">
+                        WORD
+                    </h2>
+                    <p class="text-3xl md:text-4xl lg:text-[56px] font-bold text-primary mb-2" id="learn-translation">
+                        คำแปล
+                    </p>
+                </div>
+
+                <!-- ประโยคตัวอย่าง -->
+                <div class="bg-blue-50/70 p-8 rounded-2xl mx-auto max-w-5xl w-full border border-blue-100 text-center relative shadow-sm mt-6">
+                    <div class="absolute -top-5 left-1/2 transform -translate-x-1/2 bg-blue-600 text-white px-5 py-1.5 rounded-full text-xl font-bold shadow-sm whitespace-nowrap">📝 ประโยคตัวอย่าง</div>
+                    <p class="text-3xl md:text-4xl lg:text-5xl text-gray-900 leading-relaxed mt-4 font-medium" id="learn-example">
+                        Example sentence goes here...
+                    </p>
+                </div>
+
+                <!-- ส่วนล่างกล่อง -->
+                <div class="mt-8 flex justify-between items-end w-full px-4">
+                    <div class="text-lg text-gray-400 font-medium" id="learn-owner">อ้างอิง: -</div>
+                    <button onclick="app.speakCurrentWord()" class="bg-primary hover:bg-dark text-white rounded-full w-16 h-16 flex items-center justify-center shadow-lg transition transform hover:scale-110 border-2 border-white" title="ฟังเสียงอ่าน">
+                        <span class="text-3xl">🔊</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- ปุ่มควบคุม -->
+            <div class="grid grid-cols-2 gap-4 max-w-4xl mx-auto mb-6">
+                <button onclick="app.prevWord()" class="bg-white border-2 border-gray-200 hover:border-primary text-gray-700 hover:text-primary text-2xl font-bold py-4 rounded-xl transition shadow-sm">
+                    ◀ ย้อนกลับ
+                </button>
+                <button onclick="app.nextWord()" class="bg-primary hover:bg-dark text-white text-2xl font-bold py-4 rounded-xl transition shadow-md">
+                    ถัดไป ▶
+                </button>
+            </div>
+
+            <!-- แถบเครื่องมือ -->
+            <div class="bg-white rounded-xl p-4 shadow-sm border border-gray-100 flex flex-wrap gap-4 items-center justify-center max-w-4xl mx-auto">
+                <div class="flex items-center gap-2 bg-gray-50 px-4 py-1.5 rounded-lg border border-gray-100">
+                    <span class="text-lg font-bold text-gray-600">ค้นหาลำดับที่:</span>
+                    <input type="number" id="jump-input" class="border border-gray-300 rounded-md px-2 py-1 w-20 text-center text-lg font-bold focus:border-primary focus:outline-none" min="1">
+                    <button onclick="app.jumpToWord()" class="bg-gray-200 hover:bg-gray-300 px-4 py-1 rounded-md text-lg font-bold transition">ไป</button>
+                </div>
+                <div class="flex gap-3">
+                    <button onclick="app.toggleRandom()" id="btn-random" class="bg-purple-100 text-purple-700 hover:bg-purple-200 px-4 py-2 rounded-lg text-lg font-bold transition flex items-center gap-2">
+                        🎯 สุ่มคำศัพท์
+                    </button>
+                    <button onclick="app.startQuiz()" class="bg-secondary text-yellow-900 hover:bg-yellow-500 px-4 py-2 rounded-lg text-lg font-bold transition flex items-center gap-2 shadow-sm">
+                        🏆 เริ่มทำแบบทดสอบ
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div id="view-quiz" class="view-section hidden fade-in max-w-3xl mx-auto w-full pt-6">
+            <div class="text-center mb-6">
+                <h2 class="text-4xl font-bold text-primary mb-2">🏆 โหมดทดสอบ (Quiz)</h2>
+                <p class="text-2xl text-gray-500 font-medium" id="quiz-subject-text">ทดสอบความจำ...</p>
+            </div>
+
+            <div class="tv-glass-card p-8 text-center shadow-xl mb-6 border-t-8 border-secondary">
+                <p class="text-xl text-gray-500 mb-4 font-bold">คำศัพท์นี้มีความหมายว่าอะไร ?</p>
+                <h3 class="text-5xl md:text-6xl font-extrabold text-gray-900 mb-8 drop-shadow-sm" id="quiz-word">WORD</h3>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="quiz-choices">
+                    <!-- ตัวเลือก -->
+                </div>
+            </div>
+
+            <div class="text-center mt-6 bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex justify-between items-center">
+                <div class="text-2xl font-bold text-gray-700">คะแนนสะสม: <span id="quiz-score" class="text-primary text-3xl ml-2">0</span></div>
+                <button onclick="app.navigate('learn')" class="text-red-500 hover:text-red-700 text-xl font-bold underline">ออกจากการทดสอบ</button>
+            </div>
+        </div>
+
+        <div id="view-dashboard" class="view-section hidden fade-in max-w-6xl mx-auto">
+            <div class="flex justify-between items-end mb-6 border-b-2 border-gray-200 pb-3">
+                <div>
+                    <h2 class="text-3xl font-bold text-gray-800">⚙️ เมนูผู้สอน (Dashboard)</h2>
+                    <p class="text-lg text-gray-500 mt-1">จัดการฐานข้อมูล นำเข้าจาก Excel</p>
+                </div>
+            </div>
+
+            <div class="bg-blue-50 p-6 rounded-xl shadow-sm border border-blue-200 mb-6 flex flex-col md:flex-row gap-4 justify-between items-center">
+                <div class="flex items-center gap-3">
+                    <label class="bg-primary hover:bg-dark text-white px-5 py-3 rounded-lg cursor-pointer transition shadow-md flex items-center gap-2 font-bold text-lg">
+                        <span class="text-2xl">📂</span> นำเข้า Excel (เพิ่มข้อมูล)
+                        <input type="file" id="excel-upload" class="hidden" accept=".xlsx, .xls" onchange="app.handleExcelUpload(event)">
+                    </label>
+                    <button onclick="app.downloadTemplate()" class="bg-white border border-primary text-primary hover:bg-blue-50 px-4 py-3 rounded-lg text-lg font-bold shadow-sm transition">
+                        ดาวน์โหลดฟอร์ม
+                    </button>
+                </div>
+                
+                <div class="flex gap-3">
+                    <button onclick="app.exportExcel()" class="bg-green-600 hover:bg-green-700 text-white px-5 py-3 rounded-lg transition shadow-md font-bold text-lg flex items-center gap-2">
+                        📥 ส่งออกข้อมูล
+                    </button>
+                    <button onclick="app.confirmClearData()" class="bg-red-500 hover:bg-red-600 text-white px-5 py-3 rounded-lg transition shadow-md font-bold text-lg flex items-center gap-2">
+                        🗑️ รีเซ็ตข้อมูลทั้งหมด
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-md overflow-hidden border border-gray-200">
+                <div class="p-4 bg-gray-50 border-b flex justify-between items-center">
+                    <h3 class="font-bold text-xl text-gray-700">รายการคำศัพท์ทั้งหมด (<span id="dash-count" class="text-primary">0</span>)</h3>
+                    <input type="text" id="search-input" placeholder="🔍 ค้นหาคำศัพท์..." class="border rounded-lg px-3 py-1.5 text-lg w-64 focus:outline-none focus:border-primary font-medium" oninput="app.renderTable(this.value)">
+                </div>
+                <div class="overflow-x-auto max-h-[500px]">
+                    <table class="w-full text-left border-collapse">
+                        <thead class="bg-gray-100 sticky top-0 text-gray-700 text-lg font-bold z-10 shadow-sm">
+                            <tr>
+                                <th class="p-3 border-b whitespace-nowrap">ลำดับ</th>
+                                <th class="p-3 border-b w-1/4">คำศัพท์</th>
+                                <th class="p-3 border-b w-1/4">คำแปล</th>
+                                <th class="p-3 border-b w-1/4">วิชา</th>
+                                <th class="p-3 border-b text-center">จัดการ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dash-table-body" class="text-base text-gray-700">
+                            <!-- ตาราง -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="w-full py-6 text-center text-gray-500 text-lg font-medium bg-transparent mt-auto drop-shadow-sm">
+        <p>© 2026 โรงเรียนราษฎร์บำรุงศิลป์ (Radbumrungsilp School) All Rights Reserved</p>
+    </footer>
+
+    <!-- Toast Message -->
+    <div id="toast" class="fixed bottom-6 right-6 bg-gray-900 text-white px-6 py-3 rounded-xl shadow-xl transform transition-all duration-300 translate-y-32 opacity-0 z-50 flex items-center gap-3 border border-gray-700">
+        <span id="toast-icon" class="text-2xl">✅</span>
+        <span id="toast-msg" class="text-xl font-bold tracking-wide">บันทึกสำเร็จ</span>
+    </div>
+
+    <!-- Custom Confirm Modal -->
+    <div id="custom-confirm" class="fixed inset-0 bg-black/60 hidden flex items-center justify-center z-[100] backdrop-blur-sm transition-opacity">
+        <div class="bg-white rounded-2xl p-8 max-w-md w-full text-center shadow-2xl border-2 border-blue-100">
+            <div class="text-5xl mb-4">⚠️</div>
+            <h3 class="text-3xl font-bold mb-3 text-gray-800" id="confirm-title">ยืนยัน</h3>
+            <p class="text-gray-600 mb-8 text-xl leading-relaxed" id="confirm-message">ข้อความ...</p>
+            <div class="flex justify-center gap-4">
+                <button id="btn-confirm-cancel" class="px-6 py-3 bg-gray-200 hover:bg-gray-300 rounded-xl font-bold text-xl text-gray-700 transition w-full">ยกเลิก</button>
+                <button id="btn-confirm-ok" class="px-6 py-3 bg-red-500 hover:bg-red-600 rounded-xl font-bold text-xl text-white transition w-full shadow-md">ตกลง</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Alert Modal -->
+    <div id="custom-alert" class="fixed inset-0 bg-black/60 hidden flex items-center justify-center z-[100] backdrop-blur-sm transition-opacity">
+        <div class="bg-white rounded-2xl p-8 max-w-md w-full text-center shadow-2xl border-2 border-blue-100">
+            <div class="text-5xl mb-4" id="alert-icon">🔔</div>
+            <p class="text-gray-800 mb-8 text-2xl font-bold leading-relaxed" id="alert-message">ข้อความ...</p>
+            <button id="btn-alert-ok" class="px-8 py-3 bg-primary hover:bg-dark rounded-xl font-bold text-xl text-white transition shadow-md w-full">รับทราบ</button>
+        </div>
+    </div>
+
+    <script>
+        const app = {
+            // ชุดข้อมูล 225 คำ (9 วิชา x 25 คำ)
+            defaultData: [
+                // 1. ภาษาไทย
+                {word: 'กตัญญู', translation: 'รู้คุณท่าน', example: 'ลูกที่ดีต้องมีความกตัญญูต่อพ่อแม่', subject: 'ภาษาไทย'}, {word: 'กริยา', translation: 'อาการ, การกระทำ', example: 'เธอมีกริยามารยาทที่งดงาม', subject: 'ภาษาไทย'}, {word: 'ขยัน', translation: 'หมั่นเพียร', example: 'เขาเป็นเด็กขยันอ่านหนังสือ', subject: 'ภาษาไทย'}, {word: 'จินตนาการ', translation: 'การสร้างภาพในใจ', example: 'การอ่านหนังสือช่วยเสริมสร้างจินตนาการ', subject: 'ภาษาไทย'}, {word: 'ซื่อสัตย์', translation: 'ประพฤติตรงและจริงใจ', example: 'ความซื่อสัตย์เป็นสมบัติของผู้ดี', subject: 'ภาษาไทย'}, {word: 'ปัญญา', translation: 'ความรอบรู้', example: 'ปัญญาประดุจดังอาวุธ', subject: 'ภาษาไทย'}, {word: 'สามัคคี', translation: 'ความพร้อมเพรียงกัน', example: 'ความสามัคคีทำให้งานสำเร็จ', subject: 'ภาษาไทย'}, {word: 'สุภาษิต', translation: 'ถ้อยคำที่กล่าวไว้เป็นคติ', example: 'ครูสอนสุภาษิตไทยให้นักเรียนฟัง', subject: 'ภาษาไทย'}, {word: 'เมตตา', translation: 'ความรักใคร่ปรารถนาดี', example: 'เราควรมีความเมตตาต่อสัตว์', subject: 'ภาษาไทย'}, {word: 'มารยาท', translation: 'กิริยาวาจาที่สุภาพเรียบร้อย', example: 'การไหว้เป็นมารยาทไทยที่งดงาม', subject: 'ภาษาไทย'}, {word: 'พยายาม', translation: 'ทำโดยไม่ท้อถอย', example: 'ความพยายามอยู่ที่ไหน ความสำเร็จอยู่ที่นั่น', subject: 'ภาษาไทย'}, {word: 'กวี', translation: 'ผู้แต่งบทประพันธ์', example: 'สุนทรภู่เป็นกวีเอกของโลก', subject: 'ภาษาไทย'}, {word: 'วรรณคดี', translation: 'หนังสือที่ได้รับการยกย่องว่าแต่งดี', example: 'รามเกียรติ์เป็นวรรณคดีเรื่องสำคัญ', subject: 'ภาษาไทย'}, {word: 'คำพ้อง', translation: 'คำที่เขียนหรืออ่านเหมือนกัน', example: 'คำพ้องรูปและคำพ้องเสียงมักทำให้สับสน', subject: 'ภาษาไทย'}, {word: 'อุปมา', translation: 'การเปรียบเทียบ', example: 'เธอสวยอุปมาดั่งนางฟ้า', subject: 'ภาษาไทย'}, {word: 'พยัญชนะ', translation: 'ตัวอักษร', example: 'พยัญชนะไทยมี ๔๔ ตัว', subject: 'ภาษาไทย'}, {word: 'สระ', translation: 'เครื่องหมายแทนเสียง', example: 'สระในภาษาไทยมี ๓๒ เสียง', subject: 'ภาษาไทย'}, {word: 'วรรณยุกต์', translation: 'เครื่องหมายบอกระดับเสียง', example: 'วรรณยุกต์ไทยมี ๔ รูป ๕ เสียง', subject: 'ภาษาไทย'}, {word: 'ประโยค', translation: 'คำที่นำมาเรียงกันได้ใจความ', example: 'ประธาน กริยา กรรม คือส่วนประกอบของประโยค', subject: 'ภาษาไทย'}, {word: 'คำศัพท์', translation: 'คำยากที่ต้องแปล', example: 'นักเรียนควรจดจำคำศัพท์ให้ได้มากๆ', subject: 'ภาษาไทย'}, {word: 'บทความ', translation: 'ข้อเขียนที่แสดงความคิดเห็น', example: 'เขาเขียนบทความลงในนิตยสาร', subject: 'ภาษาไทย'}, {word: 'นิทาน', translation: 'เรื่องเล่าสืบต่อกันมา', example: 'นิทานอีสปมีข้อคิดสอนใจ', subject: 'ภาษาไทย'}, {word: 'ตำนาน', translation: 'เรื่องราวที่เล่าสืบกันมาแต่โบราณ', example: 'ตำนานพื้นบ้านสะท้อนวิถีชีวิต', subject: 'ภาษาไทย'}, {word: 'ปริศนา', translation: 'สิ่งผูกขึ้นให้ทาย', example: 'ปริศนาคำทายเป็นภูมิปัญญาไทย', subject: 'ภาษาไทย'}, {word: 'สำนวน', translation: 'ถ้อยคำที่เรียบเรียงอย่างสละสลวย', example: 'สำนวนไทยมักมีความหมายแฝง', subject: 'ภาษาไทย'},
+                // 2. ภาษาอังกฤษ
+                {word: 'Education', translation: 'การศึกษา', example: 'Education is the key to success.', subject: 'ภาษาอังกฤษ'}, {word: 'Knowledge', translation: 'ความรู้', example: 'Knowledge is power.', subject: 'ภาษาอังกฤษ'}, {word: 'Vocabulary', translation: 'คำศัพท์', example: 'Reading helps improve your vocabulary.', subject: 'ภาษาอังกฤษ'}, {word: 'Grammar', translation: 'ไวยากรณ์', example: 'English grammar can be tricky.', subject: 'ภาษาอังกฤษ'}, {word: 'Sentence', translation: 'ประโยค', example: 'Please write a complete sentence.', subject: 'ภาษาอังกฤษ'}, {word: 'Dictionary', translation: 'พจนานุกรม', example: 'Look up the word in the dictionary.', subject: 'ภาษาอังกฤษ'}, {word: 'Pronunciation', translation: 'การออกเสียง', example: 'Her English pronunciation is excellent.', subject: 'ภาษาอังกฤษ'}, {word: 'Listen', translation: 'ฟัง', example: 'Please listen carefully to the teacher.', subject: 'ภาษาอังกฤษ'}, {word: 'Speak', translation: 'พูด', example: 'Don\'t be afraid to speak English.', subject: 'ภาษาอังกฤษ'}, {word: 'Read', translation: 'อ่าน', example: 'I like to read books before bed.', subject: 'ภาษาอังกฤษ'}, {word: 'Write', translation: 'เขียน', example: 'Write your name on the paper.', subject: 'ภาษาอังกฤษ'}, {word: 'Understand', translation: 'เข้าใจ', example: 'Do you understand the lesson?', subject: 'ภาษาอังกฤษ'}, {word: 'Practice', translation: 'ฝึกฝน', example: 'Practice makes perfect.', subject: 'ภาษาอังกฤษ'}, {word: 'Mistake', translation: 'ข้อผิดพลาด', example: 'It\'s okay to make mistakes when learning.', subject: 'ภาษาอังกฤษ'}, {word: 'Question', translation: 'คำถาม', example: 'Does anyone have a question?', subject: 'ภาษาอังกฤษ'}, {word: 'Answer', translation: 'คำตอบ', example: 'Raise your hand if you know the answer.', subject: 'ภาษาอังกฤษ'}, {word: 'Teacher', translation: 'คุณครู', example: 'The teacher explains the lesson clearly.', subject: 'ภาษาอังกฤษ'}, {word: 'Student', translation: 'นักเรียน', example: 'Every student must do their homework.', subject: 'ภาษาอังกฤษ'}, {word: 'Classroom', translation: 'ห้องเรียน', example: 'Keep the classroom clean.', subject: 'ภาษาอังกฤษ'}, {word: 'Homework', translation: 'การบ้าน', example: 'Don\'t forget to finish your homework.', subject: 'ภาษาอังกฤษ'}, {word: 'Library', translation: 'ห้องสมุด', example: 'We study in the library.', subject: 'ภาษาอังกฤษ'}, {word: 'Subject', translation: 'วิชา', example: 'What is your favorite subject?', subject: 'ภาษาอังกฤษ'}, {word: 'Science', translation: 'วิทยาศาสตร์', example: 'Science is a fascinating subject.', subject: 'ภาษาอังกฤษ'}, {word: 'History', translation: 'ประวัติศาสตร์', example: 'We are learning about ancient history.', subject: 'ภาษาอังกฤษ'}, {word: 'Future', translation: 'อนาคต', example: 'Study hard for a better future.', subject: 'ภาษาอังกฤษ'},
+                // 3. วิทยาศาสตร์
+                {word: 'Atom', translation: 'อะตอม', example: 'อะตอมเป็นหน่วยพื้นฐานของสสาร', subject: 'วิทยาศาสตร์'}, {word: 'Cell', translation: 'เซลล์', example: 'เซลล์คือหน่วยย่อยที่สุดของสิ่งมีชีวิต', subject: 'วิทยาศาสตร์'}, {word: 'Energy', translation: 'พลังงาน', example: 'ดวงอาทิตย์เป็นแหล่งพลังงานสำคัญ', subject: 'วิทยาศาสตร์'}, {word: 'Gravity', translation: 'แรงโน้มถ่วง', example: 'แรงโน้มถ่วงดึงดูดวัตถุเข้าสู่ศูนย์กลางโลก', subject: 'วิทยาศาสตร์'}, {word: 'Ecosystem', translation: 'ระบบนิเวศ', example: 'ป่าไม้เป็นระบบนิเวศที่ซับซ้อน', subject: 'วิทยาศาสตร์'}, {word: 'Photosynthesis', translation: 'การสังเคราะห์ด้วยแสง', example: 'พืชสร้างอาหารผ่านกระบวนการสังเคราะห์ด้วยแสง', subject: 'วิทยาศาสตร์'}, {word: 'Evolution', translation: 'วิวัฒนาการ', example: 'สิ่งมีชีวิตมีวิวัฒนาการตามสภาพแวดล้อม', subject: 'วิทยาศาสตร์'}, {word: 'Molecule', translation: 'โมเลกุล', example: 'น้ำประกอบด้วยโมเลกุลของไฮโดรเจนและออกซิเจน', subject: 'วิทยาศาสตร์'}, {word: 'Force', translation: 'แรง', example: 'แรงเสียดทานทำให้วัตถุเคลื่อนที่ช้าลง', subject: 'วิทยาศาสตร์'}, {word: 'Matter', translation: 'สสาร', example: 'สสารมี 3 สถานะ คือ ของแข็ง ของเหลว ก๊าซ', subject: 'วิทยาศาสตร์'}, {word: 'Orbit', translation: 'วงโคจร', example: 'โลกหมุนรอบดวงอาทิตย์ในวงโคจร', subject: 'วิทยาศาสตร์'}, {word: 'Planet', translation: 'ดาวเคราะห์', example: 'ระบบสุริยะมีดาวเคราะห์ 8 ดวง', subject: 'วิทยาศาสตร์'}, {word: 'Star', translation: 'ดาวฤกษ์', example: 'ดวงอาทิตย์เป็นดาวฤกษ์ที่ใกล้โลกที่สุด', subject: 'วิทยาศาสตร์'}, {word: 'Galaxy', translation: 'กาแล็กซี', example: 'ระบบสุริยะอยู่ในกาแล็กซีทางช้างเผือก', subject: 'วิทยาศาสตร์'}, {word: 'Bacteria', translation: 'แบคทีเรีย', example: 'แบคทีเรียบางชนิดมีประโยชน์ต่อร่างกาย', subject: 'วิทยาศาสตร์'}, {word: 'Virus', translation: 'ไวรัส', example: 'ไวรัสสามารถก่อให้เกิดโรคต่างๆ ได้', subject: 'วิทยาศาสตร์'}, {word: 'DNA', translation: 'ดีเอ็นเอ', example: 'ดีเอ็นเอเก็บรหัสพันธุกรรมของสิ่งมีชีวิต', subject: 'วิทยาศาสตร์'}, {word: 'Experiment', translation: 'การทดลอง', example: 'นักวิทยาศาสตร์ทำการทดลองในห้องปฏิบัติการ', subject: 'วิทยาศาสตร์'}, {word: 'Hypothesis', translation: 'สมมติฐาน', example: 'การตั้งสมมติฐานเป็นขั้นตอนแรกของการวิจัย', subject: 'วิทยาศาสตร์'}, {word: 'Observation', translation: 'การสังเกต', example: 'การสังเกตเป็นทักษะสำคัญทางวิทยาศาสตร์', subject: 'วิทยาศาสตร์'}, {word: 'Temperature', translation: 'อุณหภูมิ', example: 'เทอร์โมมิเตอร์ใช้วัดอุณหภูมิ', subject: 'วิทยาศาสตร์'}, {word: 'Element', translation: 'ธาตุ', example: 'ออกซิเจนเป็นธาตุที่จำเป็นต่อการหายใจ', subject: 'วิทยาศาสตร์'}, {word: 'Compound', translation: 'สารประกอบ', example: 'เกลือแกงเป็นสารประกอบของโซเดียมและคลอรีน', subject: 'วิทยาศาสตร์'}, {word: 'Reaction', translation: 'ปฏิกิริยา', example: 'ปฏิกิริยาเคมีทำให้เกิดสารใหม่', subject: 'วิทยาศาสตร์'}, {word: 'Fossil', translation: 'ฟอสซิลซากดึกดำบรรพ์', example: 'ฟอสซิลช่วยให้เรารู้อดีตของโลก', subject: 'วิทยาศาสตร์'},
+                // 4. คณิตศาสตร์
+                {word: 'Number', translation: 'ตัวเลข', example: 'ตัวเลขใช้ในการนับและคำนวณ', subject: 'คณิตศาสตร์'}, {word: 'Addition', translation: 'การบวก', example: 'การบวกคือการรวมจำนวนเข้าด้วยกัน', subject: 'คณิตศาสตร์'}, {word: 'Subtraction', translation: 'การลบ', example: 'การลบคือการหักออก', subject: 'คณิตศาสตร์'}, {word: 'Multiplication', translation: 'การคูณ', example: 'การคูณคือการบวกซ้ำๆ กัน', subject: 'คณิตศาสตร์'}, {word: 'Division', translation: 'การหาร', example: 'การหารคือการแบ่งออกเป็นส่วนเท่าๆ กัน', subject: 'คณิตศาสตร์'}, {word: 'Fraction', translation: 'เศษส่วน', example: '1/2 คือเศษส่วนที่แทนครึ่งหนึ่ง', subject: 'คณิตศาสตร์'}, {word: 'Decimal', translation: 'ทศนิยม', example: '0.5 เป็นทศนิยมที่เท่ากับเศษหนึ่งส่วนสอง', subject: 'คณิตศาสตร์'}, {word: 'Percentage', translation: 'ร้อยละ, เปอร์เซ็นต์', example: 'สินค้าลดราคา 50 เปอร์เซ็นต์', subject: 'คณิตศาสตร์'}, {word: 'Equation', translation: 'สมการ', example: 'จงแก้สมการเพื่อหาค่า X', subject: 'คณิตศาสตร์'}, {word: 'Geometry', translation: 'เรขาคณิต', example: 'เรขาคณิตศึกษาเกี่ยวกับรูปร่างและพื้นที่', subject: 'คณิตศาสตร์'}, {word: 'Triangle', translation: 'รูปสามเหลี่ยม', example: 'รูปสามเหลี่ยมมีมุมภายในรวมกัน 180 องศา', subject: 'คณิตศาสตร์'}, {word: 'Square', translation: 'รูปสี่เหลี่ยมจัตุรัส', example: 'รูปสี่เหลี่ยมจัตุรัสมีด้านเท่ากันทั้งสี่ด้าน', subject: 'คณิตศาสตร์'}, {word: 'Circle', translation: 'วงกลม', example: 'วงกลมไม่มีเหลี่ยมและไม่มีมุม', subject: 'คณิตศาสตร์'}, {word: 'Radius', translation: 'รัศมี', example: 'รัศมีคือระยะจากจุดศูนย์กลางถึงขอบวงกลม', subject: 'คณิตศาสตร์'}, {word: 'Diameter', translation: 'เส้นผ่านศูนย์กลาง', example: 'เส้นผ่านศูนย์กลางยาวเป็นสองเท่าของรัศมี', subject: 'คณิตศาสตร์'}, {word: 'Area', translation: 'พื้นที่', example: 'สูตรหาพื้นที่สี่เหลี่ยมคือ กว้าง x ยาว', subject: 'คณิตศาสตร์'}, {word: 'Volume', translation: 'ปริมาตร', example: 'ปริมาตรคือความจุของทรงสามมิติ', subject: 'คณิตศาสตร์'}, {word: 'Angle', translation: 'มุม', example: 'มุมฉากมีขนาด 90 องศา', subject: 'คณิตศาสตร์'}, {word: 'Graph', translation: 'กราฟ', example: 'กราฟช่วยแสดงข้อมูลให้เข้าใจง่ายขึ้น', subject: 'คณิตศาสตร์'}, {word: 'Average', translation: 'ค่าเฉลี่ย', example: 'จงหาค่าเฉลี่ยของคะแนนสอบ', subject: 'คณิตศาสตร์'}, {word: 'Probability', translation: 'ความน่าจะเป็น', example: 'ความน่าจะเป็นของการโยนเหรียญออกหัวคือ 1/2', subject: 'คณิตศาสตร์'}, {word: 'Variable', translation: 'ตัวแปร', example: 'ในสมการ y = 2x, x และ y คือตัวแปร', subject: 'คณิตศาสตร์'}, {word: 'Integer', translation: 'จำนวนเต็ม', example: 'จำนวนเต็มมีทั้งบวก ลบ และศูนย์', subject: 'คณิตศาสตร์'}, {word: 'Prime number', translation: 'จำนวนเฉพาะ', example: '2, 3, 5, 7 เป็นจำนวนเฉพาะ', subject: 'คณิตศาสตร์'}, {word: 'Symmetry', translation: 'สมมาตร', example: 'ผีเสื้อมีรูปร่างที่สมมาตร', subject: 'คณิตศาสตร์'},
+                // 5. สังคมศึกษา
+                {word: 'Society', translation: 'สังคม', example: 'มนุษย์เป็นสัตว์สังคม', subject: 'สังคมศึกษา'}, {word: 'Culture', translation: 'วัฒนธรรม', example: 'ประเพณีสงกรานต์เป็นวัฒนธรรมไทย', subject: 'สังคมศึกษา'}, {word: 'History', translation: 'ประวัติศาสตร์', example: 'การเรียนประวัติศาสตร์ทำให้เรารู้อดีต', subject: 'สังคมศึกษา'}, {word: 'Geography', translation: 'ภูมิศาสตร์', example: 'ภูมิศาสตร์ศึกษาเกี่ยวกับลักษณะทางกายภาพของโลก', subject: 'สังคมศึกษา'}, {word: 'Economy', translation: 'เศรษฐกิจ', example: 'เศรษฐกิจพอเพียงสอนให้เรารู้จักพอประมาณ', subject: 'สังคมศึกษา'}, {word: 'Citizen', translation: 'พลเมือง', example: 'พลเมืองดีต้องเคารพกฎหมาย', subject: 'สังคมศึกษา'}, {word: 'Law', translation: 'กฎหมาย', example: 'กฎหมายตั้งขึ้นเพื่อความสงบเรียบร้อย', subject: 'สังคมศึกษา'}, {word: 'Government', translation: 'รัฐบาล', example: 'รัฐบาลมีหน้าที่บริหารประเทศ', subject: 'สังคมศึกษา'}, {word: 'Democracy', translation: 'ประชาธิปไตย', example: 'ไทยปกครองด้วยระบอบประชาธิปไตย', subject: 'สังคมศึกษา'}, {word: 'Map', translation: 'แผนที่', example: 'เราใช้แผนที่ในการค้นหาสถานที่', subject: 'สังคมศึกษา'}, {word: 'Continent', translation: 'ทวีป', example: 'โลกประกอบด้วย 7 ทวีป', subject: 'สังคมศึกษา'}, {word: 'Ocean', translation: 'มหาสมุทร', example: 'มหาสมุทรแปซิฟิกมีขนาดใหญ่ที่สุด', subject: 'สังคมศึกษา'}, {word: 'Climate', translation: 'ภูมิอากาศ', example: 'ประเทศไทยมีภูมิอากาศแบบร้อนชื้น', subject: 'สังคมศึกษา'}, {word: 'Population', translation: 'ประชากร', example: 'ประชากรโลกมีจำนวนเพิ่มขึ้นทุกปี', subject: 'สังคมศึกษา'}, {word: 'Resource', translation: 'ทรัพยากร', example: 'น้ำและป่าไม้เป็นทรัพยากรธรรมชาติที่สำคัญ', subject: 'สังคมศึกษา'}, {word: 'Trade', translation: 'การค้า', example: 'การค้าระหว่างประเทศช่วยกระตุ้นเศรษฐกิจ', subject: 'สังคมศึกษา'}, {word: 'Tax', translation: 'ภาษี', example: 'ประชาชนมีหน้าที่เสียภาษีบำรุงประเทศ', subject: 'สังคมศึกษา'}, {word: 'Rights', translation: 'สิทธิ', example: 'ทุกคนมีสิทธิขั้นพื้นฐานเท่าเทียมกัน', subject: 'สังคมศึกษา'}, {word: 'Duty', translation: 'หน้าที่', example: 'นักเรียนมีหน้าที่ตั้งใจศึกษาเล่าเรียน', subject: 'สังคมศึกษา'}, {word: 'Community', translation: 'ชุมชน', example: 'เราควรช่วยเหลือกันในชุมชน', subject: 'สังคมศึกษา'}, {word: 'Tradition', translation: 'ประเพณี', example: 'ประเพณีลอยกระทงจัดขึ้นในวันเพ็ญเดือนสิบสอง', subject: 'สังคมศึกษา'}, {word: 'Religion', translation: 'ศาสนา', example: 'ศาสนาทุกศาสนาสอนให้คนเป็นคนดี', subject: 'สังคมศึกษา'}, {word: 'Monarch', translation: 'พระมหากษัตริย์', example: 'พระมหากษัตริย์ทรงเป็นประมุขของชาติ', subject: 'สังคมศึกษา'}, {word: 'Constitution', translation: 'รัฐธรรมนูญ', example: 'รัฐธรรมนูญคือกฎหมายสูงสุดของประเทศ', subject: 'สังคมศึกษา'}, {word: 'Election', translation: 'การเลือกตั้ง', example: 'การเลือกตั้งเป็นส่วนหนึ่งของประชาธิปไตย', subject: 'สังคมศึกษา'},
+                // 6. คริสตศาสนา
+                {word: 'God', translation: 'พระเจ้า', example: 'คริสตชนเชื่อในพระเจ้าองค์เดียว', subject: 'คริสตศาสนา'}, {word: 'Jesus', translation: 'พระเยซู', example: 'พระเยซูคริสต์ทรงเป็นพระบุตรของพระเจ้า', subject: 'คริสตศาสนา'}, {word: 'Bible', translation: 'คัมภีร์ไบเบิล', example: 'พระคัมภีร์ไบเบิลเป็นพระวจนะของพระเจ้า', subject: 'คริสตศาสนา'}, {word: 'Church', translation: 'โบสถ์, คริสตจักร', example: 'เราไปนมัสการพระเจ้าที่โบสถ์ในวันอาทิตย์', subject: 'คริสตศาสนา'}, {word: 'Pray', translation: 'อธิษฐาน, ภาวนา', example: 'เราควรอธิษฐานขอบคุณพระเจ้าทุกวัน', subject: 'คริสตศาสนา'}, {word: 'Faith', translation: 'ความเชื่อ, ศรัทธา', example: 'ความเชื่อทำให้เรามีความหวัง', subject: 'คริสตศาสนา'}, {word: 'Love', translation: 'ความรัก', example: 'พระเจ้าทรงสอนให้เรารักเพื่อนมนุษย์', subject: 'คริสตศาสนา'}, {word: 'Grace', translation: 'พระคุณ', example: 'เรารอดพ้นได้โดยพระคุณของพระเจ้า', subject: 'คริสตศาสนา'}, {word: 'Sin', translation: 'บาป', example: 'พระเยซูยอมสิ้นพระชนม์เพื่อไถ่บาปให้มนุษย์', subject: 'คริสตศาสนา'}, {word: 'Forgive', translation: 'ให้อภัย', example: 'เราต้องรู้จักให้อภัยผู้อื่นเหมือนที่พระเจ้าทรงให้อภัยเรา', subject: 'คริสตศาสนา'}, {word: 'Cross', translation: 'ไม้กางเขน', example: 'ไม้กางเขนเป็นสัญลักษณ์ของคริสต์ศาสนา', subject: 'คริสตศาสนา'}, {word: 'Gospel', translation: 'พระกิตติคุณ', example: 'ข่าวประเสริฐเรื่องความรอด', subject: 'คริสตศาสนา'}, {word: 'Spirit', translation: 'พระวิญญาณบริสุทธิ์', example: 'พระวิญญาณบริสุทธิ์ทรงนำทางชีวิต', subject: 'คริสตศาสนา'}, {word: 'Angel', translation: 'ทูตสวรรค์', example: 'ทูตสวรรค์แจ้งข่าวดีเรื่องการประสูติ', subject: 'คริสตศาสนา'}, {word: 'Heaven', translation: 'สวรรค์', example: 'สวรรค์คือแผ่นดินของพระเจ้า', subject: 'คริสตศาสนา'}, {word: 'Worship', translation: 'นมัสการ', example: 'คริสตชนร้องเพลงนมัสการสรรเสริญพระเจ้า', subject: 'คริสตศาสนา'}, {word: 'Baptism', translation: 'ศีลล้างบาป, บัพติศมา', example: 'การรับบัพติศมาเป็นการประกาศตัวเป็นคริสตชน', subject: 'คริสตศาสนา'}, {word: 'Christmas', translation: 'คริสต์มาส', example: 'วันคริสต์มาสคือวันเฉลิมฉลองการประสูติของพระเยซู', subject: 'คริสตศาสนา'}, {word: 'Easter', translation: 'อีสเตอร์', example: 'วันอีสเตอร์ฉลองการคืนพระชนม์ของพระเยซู', subject: 'คริสตศาสนา'}, {word: 'Prophet', translation: 'ผู้เผยพระวจนะ', example: 'ผู้เผยพระวจนะกล่าวคำพยากรณ์', subject: 'คริสตศาสนา'}, {word: 'Miracle', translation: 'การอัศจรรย์', example: 'พระเยซูทรงกระทำการอัศจรรย์รักษาคนป่วย', subject: 'คริสตศาสนา'}, {word: 'Disciple', translation: 'สาวก', example: 'พระเยซูทรงมีสาวก 12 คน', subject: 'คริสตศาสนา'}, {word: 'Salvation', translation: 'ความรอด', example: 'ความรอดเป็นของประทานจากพระเจ้า', subject: 'คริสตศาสนา'}, {word: 'Commandment', translation: 'พระบัญญัติ', example: 'พระบัญญัติประการสำคัญคือจงรักพระเจ้าและรักเพื่อนบ้าน', subject: 'คริสตศาสนา'}, {word: 'Blessing', translation: 'พระพร', example: 'ขอพระพรของพระเจ้าสถิตกับท่าน', subject: 'คริสตศาสนา'},
+                // 7. สุขศึกษาฯ
+                {word: 'Health', translation: 'สุขภาพ', example: 'การรักษาสุขภาพเป็นสิ่งสำคัญ', subject: 'สุขศึกษาฯ'}, {word: 'Hygiene', translation: 'สุขอนามัย', example: 'การล้างมือช่วยรักษาสุขอนามัย', subject: 'สุขศึกษาฯ'}, {word: 'Nutrition', translation: 'โภชนาการ', example: 'เราควรรับประทานอาหารที่มีโภชนาการครบถ้วน', subject: 'สุขศึกษาฯ'}, {word: 'Exercise', translation: 'ออกกำลังกาย', example: 'การออกกำลังกายทำให้ร่างกายแข็งแรง', subject: 'สุขศึกษาฯ'}, {word: 'Disease', translation: 'โรคภัยไข้เจ็บ', example: 'การฉีดวัคซีนช่วยป้องกันโรค', subject: 'สุขศึกษาฯ'}, {word: 'Symptom', translation: 'อาการของโรค', example: 'ไอและมีไข้เป็นอาการของไข้หวัด', subject: 'สุขศึกษาฯ'}, {word: 'Medicine', translation: 'ยา', example: 'ควรทานยาตามที่แพทย์สั่ง', subject: 'สุขศึกษาฯ'}, {word: 'Doctor', translation: 'แพทย์', example: 'เมื่อป่วยควรไปพบแพทย์', subject: 'สุขศึกษาฯ'}, {word: 'Hospital', translation: 'โรงพยาบาล', example: 'โรงพยาบาลเป็นสถานที่รักษาผู้ป่วย', subject: 'สุขศึกษาฯ'}, {word: 'First Aid', translation: 'ปฐมพยาบาล', example: 'การปฐมพยาบาลเบื้องต้นช่วยลดความรุนแรงได้', subject: 'สุขศึกษาฯ'}, {word: 'Body', translation: 'ร่างกาย', example: 'เราควรดูแลรักษาร่างกายให้สะอาด', subject: 'สุขศึกษาฯ'}, {word: 'Muscle', translation: 'กล้ามเนื้อ', example: 'การยกน้ำหนักช่วยสร้างกล้ามเนื้อ', subject: 'สุขศึกษาฯ'}, {word: 'Bone', translation: 'กระดูก', example: 'แคลเซียมช่วยบำรุงกระดูกและฟัน', subject: 'สุขศึกษาฯ'}, {word: 'Brain', translation: 'สมอง', example: 'การพักผ่อนเพียงพอดีต่อการทำงานของสมอง', subject: 'สุขศึกษาฯ'}, {word: 'Heart', translation: 'หัวใจ', example: 'หัวใจทำหน้าที่สูบฉีดเลือด', subject: 'สุขศึกษาฯ'}, {word: 'Blood', translation: 'เลือด', example: 'เลือดนำออกซิเจนไปเลี้ยงส่วนต่างๆ ของร่างกาย', subject: 'สุขศึกษาฯ'}, {word: 'Sport', translation: 'กีฬา', example: 'การเล่นกีฬาช่วยให้มีน้ำใจนักกีฬา', subject: 'สุขศึกษาฯ'}, {word: 'Rules', translation: 'กฎกติกา', example: 'ผู้เล่นกีฬาต้องเคารพกฎกติกา', subject: 'สุขศึกษาฯ'}, {word: 'Referee', translation: 'ผู้ตัดสิน', example: 'ผู้ตัดสินมีหน้าที่ควบคุมการแข่งขัน', subject: 'สุขศึกษาฯ'}, {word: 'Teamwork', translation: 'การทำงานเป็นทีม', example: 'กีฬาฟุตบอลต้องอาศัยการทำงานเป็นทีม', subject: 'สุขศึกษาฯ'}, {word: 'Warm up', translation: 'อบอุ่นร่างกาย', example: 'ควรอบอุ่นร่างกายก่อนเล่นกีฬาทุกครั้ง', subject: 'สุขศึกษาฯ'}, {word: 'Injury', translation: 'การบาดเจ็บ', example: 'สวมอุปกรณ์ป้องกันเพื่อลดการบาดเจ็บ', subject: 'สุขศึกษาฯ'}, {word: 'Mental', translation: 'จิตใจ', example: 'สุขภาพจิตใจสำคัญไม่แพ้สุขภาพกาย', subject: 'สุขศึกษาฯ'}, {word: 'Stress', translation: 'ความเครียด', example: 'การผ่อนคลายช่วยลดความเครียด', subject: 'สุขศึกษาฯ'}, {word: 'Sleep', translation: 'การนอนหลับ', example: 'เด็กๆ ควรนอนหลับให้ครบ 8 ชั่วโมง', subject: 'สุขศึกษาฯ'},
+                // 8. ศิลปะ
+                {word: 'Art', translation: 'ศิลปะ', example: 'ศิลปะช่วยขัดเกลาจิตใจให้ละเอียดอ่อน', subject: 'ศิลปะ'}, {word: 'Color', translation: 'สี', example: 'แม่สีมี 3 สี คือ แดง เหลือง น้ำเงิน', subject: 'ศิลปะ'}, {word: 'Line', translation: 'เส้น', example: 'เส้นตรงให้ความรู้สึกมั่นคง', subject: 'ศิลปะ'}, {word: 'Shape', translation: 'รูปร่าง', example: 'รูปร่างเรขาคณิตมีขอบเขตชัดเจน', subject: 'ศิลปะ'}, {word: 'Form', translation: 'รูปทรง', example: 'รูปทรงมีลักษณะเป็น 3 มิติ', subject: 'ศิลปะ'}, {word: 'Texture', translation: 'พื้นผิว', example: 'พื้นผิวขรุขระให้ความรู้สึกแตกต่างจากพื้นผิวเรียบ', subject: 'ศิลปะ'}, {word: 'Space', translation: 'ที่ว่าง', example: 'การจัดพื้นที่ว่างช่วยให้ภาพดูไม่อึดอัด', subject: 'ศิลปะ'}, {word: 'Balance', translation: 'ความสมดุล', example: 'ภาพที่ดีควรมีความสมดุลซ้ายขวา', subject: 'ศิลปะ'}, {word: 'Drawing', translation: 'การวาดเส้น', example: 'การวาดเส้นเป็นพื้นฐานของงานศิลปะ', subject: 'ศิลปะ'}, {word: 'Painting', translation: 'การระบายสี', example: 'เขากำลังระบายสีน้ำด้วยความตั้งใจ', subject: 'ศิลปะ'}, {word: 'Sculpture', translation: 'ประติมากรรม, งานปั้น', example: 'งานปั้นดินน้ำมันเป็นการฝึกกล้ามเนื้อมือ', subject: 'ศิลปะ'}, {word: 'Architecture', translation: 'สถาปัตยกรรม', example: 'วัดพระแก้วเป็นสถาปัตยกรรมไทยที่งดงาม', subject: 'ศิลปะ'}, {word: 'Music', translation: 'ดนตรี', example: 'เสียงดนตรีทำให้รู้สึกผ่อนคลาย', subject: 'ศิลปะ'}, {word: 'Melody', translation: 'ทำนอง', example: 'เพลงนี้มีทำนองที่ไพเราะมาก', subject: 'ศิลปะ'}, {word: 'Rhythm', translation: 'จังหวะ', example: 'เราปรบมือให้เข้ากับจังหวะเพลง', subject: 'ศิลปะ'}, {word: 'Instrument', translation: 'เครื่องดนตรี', example: 'กีตาร์เป็นเครื่องดนตรีประเภทดีด', subject: 'ศิลปะ'}, {word: 'Dance', translation: 'การเต้นรำ, นาฏศิลป์', example: 'การรำไทยมีท่วงท่าที่อ่อนช้อยงดงาม', subject: 'ศิลปะ'}, {word: 'Performance', translation: 'การแสดง', example: 'การแสดงละครเวทีได้รับเสียงตบมือล้นหลาม', subject: 'ศิลปะ'}, {word: 'Creativity', translation: 'ความคิดสร้างสรรค์', example: 'ศิลปะส่งเสริมให้เด็กมีความคิดสร้างสรรค์', subject: 'ศิลปะ'}, {word: 'Imagination', translation: 'จินตนาการ', example: 'ศิลปินถ่ายทอดจินตนาการลงบนผืนผ้าใบ', subject: 'ศิลปะ'}, {word: 'Exhibition', translation: 'นิทรรศการ', example: 'โรงเรียนจัดนิทรรศการแสดงผลงานศิลปะนักเรียน', subject: 'ศิลปะ'}, {word: 'Masterpiece', translation: 'ผลงานชิ้นเอก', example: 'ภาพโมนาลิซ่าเป็นผลงานชิ้นเอกของโลก', subject: 'ศิลปะ'}, {word: 'Brush', translation: 'พู่กัน', example: 'จุ่มพู่กันลงในสีน้ำก่อนระบาย', subject: 'ศิลปะ'}, {word: 'Palette', translation: 'จานสี', example: 'เราใช้จานสีสำหรับผสมสีต่างๆ เข้าด้วยกัน', subject: 'ศิลปะ'}, {word: 'Canvas', translation: 'ผ้าใบ', example: 'ศิลปินวาดภาพสีน้ำมันลงบนผ้าใบ', subject: 'ศิลปะ'},
+                // 9. การงานอาชีพ
+                {word: 'Work', translation: 'การทำงาน', example: 'ทุกคนต้องทำงานเพื่อหาเลี้ยงชีพ', subject: 'การงานอาชีพ'}, {word: 'Profession', translation: 'อาชีพ', example: 'โตขึ้นฉันอยากมีอาชีพเป็นหมอ', subject: 'การงานอาชีพ'}, {word: 'Skill', translation: 'ทักษะ', example: 'การฝึกฝนทำให้เกิดทักษะความชำนาญ', subject: 'การงานอาชีพ'}, {word: 'Tool', translation: 'เครื่องมือ', example: 'เราต้องเลือกใช้เครื่องมือให้เหมาะสมกับงาน', subject: 'การงานอาชีพ'}, {word: 'Equipment', translation: 'อุปกรณ์', example: 'เตรียมอุปกรณ์ทำความสะอาดให้พร้อม', subject: 'การงานอาชีพ'}, {word: 'Agriculture', translation: 'เกษตรกรรม', example: 'การปลูกผักเป็นการทำเกษตรกรรมอย่างหนึ่ง', subject: 'การงานอาชีพ'}, {word: 'Planting', translation: 'การปลูกพืช', example: 'การปลูกต้นไม้ช่วยลดภาวะโลกร้อน', subject: 'การงานอาชีพ'}, {word: 'Soil', translation: 'ดิน', example: 'ดินร่วนเหมาะสำหรับการปลูกพืชส่วนใหญ่', subject: 'การงานอาชีพ'}, {word: 'Fertilizer', translation: 'ปุ๋ย', example: 'การใส่ปุ๋ยคอกช่วยบำรุงดิน', subject: 'การงานอาชีพ'}, {word: 'Cooking', translation: 'การทำอาหาร', example: 'การทำอาหารกินเองช่วยประหยัดค่าใช้จ่าย', subject: 'การงานอาชีพ'}, {word: 'Recipe', translation: 'สูตรอาหาร', example: 'เธอทำขนมเค้กตามสูตรในหนังสือ', subject: 'การงานอาชีพ'}, {word: 'Ingredient', translation: 'ส่วนผสม', example: 'เตรียมส่วนผสมให้ครบก่อนลงมือทำอาหาร', subject: 'การงานอาชีพ'}, {word: 'Sewing', translation: 'การเย็บผ้า', example: 'การเย็บกระดุมเป็นทักษะพื้นฐานที่ควรมี', subject: 'การงานอาชีพ'}, {word: 'Craft', translation: 'งานประดิษฐ์', example: 'เรานำขวดพลาสติกมาทำเป็นงานประดิษฐ์ได้', subject: 'การงานอาชีพ'}, {word: 'Repair', translation: 'การซ่อมแซม', example: 'การซ่อมแซมสิ่งของช่วยลดขยะ', subject: 'การงานอาชีพ'}, {word: 'Maintenance', translation: 'การบำรุงรักษา', example: 'การบำรุงรักษาเครื่องจักรยืดอายุการใช้งาน', subject: 'การงานอาชีพ'}, {word: 'Business', translation: 'ธุรกิจ', example: 'การเริ่มทำธุรกิจต้องมีการวางแผนที่ดี', subject: 'การงานอาชีพ'}, {word: 'Product', translation: 'สินค้า, ผลิตภัณฑ์', example: 'สินค้าที่มีคุณภาพย่อมขายได้ดี', subject: 'การงานอาชีพ'}, {word: 'Customer', translation: 'ลูกค้า', example: 'การบริการที่ดีทำให้ลูกค้าประทับใจ', subject: 'การงานอาชีพ'}, {word: 'Profit', translation: 'กำไร', example: 'รายได้หักต้นทุนคือผลกำไร', subject: 'การงานอาชีพ'}, {word: 'Saving', translation: 'การออม', example: 'การออมเงินช่วยสร้างความมั่นคงในอนาคต', subject: 'การงานอาชีพ'}, {word: 'Budget', translation: 'งบประมาณ', example: 'เราควรจัดทำงบประมาณรายรับรายจ่าย', subject: 'การงานอาชีพ'}, {word: 'Economy', translation: 'ความประหยัด', example: 'ความประหยัดเป็นคุณธรรมในการดำรงชีวิต', subject: 'การงานอาชีพ'}, {word: 'Safety', translation: 'ความปลอดภัย', example: 'ความปลอดภัยในการทำงานต้องมาเป็นอันดับแรก', subject: 'การงานอาชีพ'}, {word: 'Responsibility', translation: 'ความรับผิดชอบ', example: 'เราต้องมีความรับผิดชอบต่องานที่ได้รับมอบหมาย', subject: 'การงานอาชีพ'}
+            ],
+            
+            words: [],
+            filteredWords: [],
+            currentView: 'home',
+            currentSubject: '',
+            currentIndex: 0,
+            isRandom: false,
+            quizScore: 0,
+
+            subjectColors: {
+                'ภาษาไทย': 'bg-rose-500',
+                'ภาษาอังกฤษ': 'bg-blue-600',
+                'วิทยาศาสตร์': 'bg-green-500',
+                'คณิตศาสตร์': 'bg-purple-600',
+                'สังคมศึกษา': 'bg-orange-500',
+                'คริสตศาสนา': 'bg-indigo-500',
+                'สุขศึกษาฯ': 'bg-teal-500',
+                'ศิลปะ': 'bg-pink-500',
+                'การงานอาชีพ': 'bg-amber-500'
+            },
+
+            init() {
+                const saved = localStorage.getItem('rbss_words_v2');
+                if (saved) {
+                    this.words = JSON.parse(saved);
+                } else {
+                    // กำหนด ID ให้ชุดข้อมูลเริ่มต้น
+                    this.words = this.defaultData.map((item, index) => ({
+                        id: Date.now() + index,
+                        ...item,
+                        owner: 'ระบบ (ค่าเริ่มต้น)'
+                    }));
+                    this.saveData();
+                }
+                this.navigate('home');
+            },
+
+            saveData() {
+                localStorage.setItem('rbss_words_v2', JSON.stringify(this.words));
+            },
+
+            showToast(msg, isError = false) {
+                const toast = document.getElementById('toast');
+                document.getElementById('toast-msg').innerText = msg;
+                document.getElementById('toast-icon').innerText = isError ? '❌' : '✅';
+                if(isError) {
+                    toast.classList.replace('bg-gray-900', 'bg-red-600');
+                    toast.classList.replace('border-gray-700', 'border-red-800');
+                } else {
+                    toast.classList.replace('bg-red-600', 'bg-gray-900');
+                    toast.classList.replace('border-red-800', 'border-gray-700');
+                }
+                
+                toast.classList.remove('translate-y-32', 'opacity-0');
+                setTimeout(() => {
+                    toast.classList.add('translate-y-32', 'opacity-0');
+                }, 3000);
+            },
+
+            showAlert(message, icon = '🔔') {
+                const modal = document.getElementById('custom-alert');
+                document.getElementById('alert-message').innerText = message;
+                document.getElementById('alert-icon').innerText = icon;
+                
+                const btnOk = document.getElementById('btn-alert-ok');
+                const newBtnOk = btnOk.cloneNode(true);
+                btnOk.parentNode.replaceChild(newBtnOk, btnOk);
+                
+                modal.classList.remove('hidden');
+                newBtnOk.onclick = () => modal.classList.add('hidden');
+            },
+
+            showConfirm(title, message, onConfirm) {
+                const modal = document.getElementById('custom-confirm');
+                document.getElementById('confirm-title').innerText = title;
+                document.getElementById('confirm-message').innerText = message;
+                
+                const btnCancel = document.getElementById('btn-confirm-cancel');
+                const btnOk = document.getElementById('btn-confirm-ok');
+                
+                const newBtnCancel = btnCancel.cloneNode(true);
+                const newBtnOk = btnOk.cloneNode(true);
+                btnCancel.parentNode.replaceChild(newBtnCancel, btnCancel);
+                btnOk.parentNode.replaceChild(newBtnOk, btnOk);
+                
+                modal.classList.remove('hidden');
+                
+                newBtnCancel.onclick = () => modal.classList.add('hidden');
+                newBtnOk.onclick = () => {
+                    modal.classList.add('hidden');
+                    onConfirm();
+                };
+            },
+
+            navigate(view) {
+                document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
+                document.getElementById(`view-${view}`).classList.remove('hidden');
+                this.currentView = view;
+
+                if (view === 'home') this.renderHome();
+                if (view === 'dashboard') this.renderTable();
+            },
+
+            renderHome() {
+                const subjects = [...new Set(this.words.map(w => w.subject))];
+                const grid = document.getElementById('subject-grid');
+                grid.innerHTML = '';
+
+                if (subjects.length === 0) {
+                    grid.innerHTML = `<div class="col-span-full text-center py-16 text-gray-400 border-4 border-dashed rounded-2xl text-2xl font-bold">ไม่มีข้อมูลคำศัพท์ กรุณาไปที่เมนูผู้สอน</div>`;
+                }
+
+                subjects.forEach(subject => {
+                    const count = this.words.filter(w => w.subject === subject).length;
+                    const colorClass = this.subjectColors[subject] || 'bg-gray-600';
+                    
+                    grid.innerHTML += `
+                        <div onclick="app.startLearning('${subject}')" class="bg-white rounded-2xl p-6 shadow-md border border-gray-100 cursor-pointer hover:shadow-xl transform transition hover:-translate-y-1 group">
+                            <div class="${colorClass} w-16 h-16 rounded-xl flex items-center justify-center text-white text-3xl mb-4 shadow-sm">
+                                📚
+                            </div>
+                            <h3 class="text-3xl font-bold text-gray-800 group-hover:text-primary transition">${subject}</h3>
+                            <p class="text-xl text-gray-500 mt-2 font-medium">จำนวน ${count} คำศัพท์</p>
+                        </div>
+                    `;
+                });
+            },
+
+            startLearning(subject) {
+                this.currentSubject = subject;
+                this.filteredWords = this.words.filter(w => w.subject === subject);
+                this.currentIndex = 0;
+                this.isRandom = false;
+                
+                const btn = document.getElementById('btn-random');
+                btn.classList.replace('bg-purple-600', 'bg-purple-100');
+                btn.classList.replace('text-white', 'text-purple-700');
+                
+                this.navigate('learn');
+                this.renderCurrentWord();
+            },
+
+            renderCurrentWord() {
+                if (this.filteredWords.length === 0) return;
+                
+                const wordObj = this.filteredWords[this.currentIndex];
+                // ปรับแสดงผลตรงนี้ครับ
+                document.getElementById('learn-subject-badge').innerText = `วิชา: ${this.currentSubject} | ชั้น: ${wordObj.grade || '-'}`;
+                document.getElementById('learn-counter').innerText = `ลำดับที่ : ${this.currentIndex + 1} / ${this.filteredWords.length}`;
+                
+                document.getElementById('learn-word').innerText = wordObj.word || '-';
+                document.getElementById('learn-translation').innerText = wordObj.translation || '-';
+                document.getElementById('learn-example').innerText = wordObj.example || '-';
+                document.getElementById('learn-owner').innerText = `อ้างอิง: ${wordObj.owner || 'ไม่ระบุ'}`;
+            },
+
+            nextWord() {
+                if (this.isRandom) {
+                    this.currentIndex = Math.floor(Math.random() * this.filteredWords.length);
+                } else {
+                    if (this.currentIndex < this.filteredWords.length - 1) this.currentIndex++;
+                    else this.currentIndex = 0;
+                }
+                this.renderCurrentWord();
+            },
+
+            prevWord() {
+                if (this.isRandom) {
+                    this.currentIndex = Math.floor(Math.random() * this.filteredWords.length);
+                } else {
+                    if (this.currentIndex > 0) this.currentIndex--;
+                    else this.currentIndex = this.filteredWords.length - 1;
+                }
+                this.renderCurrentWord();
+            },
+
+            jumpToWord() {
+                const input = document.getElementById('jump-input').value;
+                const num = parseInt(input);
+                if (!isNaN(num) && num >= 1 && num <= this.filteredWords.length) {
+                    this.currentIndex = num - 1;
+                    this.renderCurrentWord();
+                    this.isRandom = false; 
+                } else {
+                    this.showAlert(`กรุณาใส่ตัวเลขระหว่าง 1 ถึง ${this.filteredWords.length}`, '🔢');
+                }
+                document.getElementById('jump-input').value = '';
+            },
+
+            toggleRandom() {
+                this.isRandom = !this.isRandom;
+                const btn = document.getElementById('btn-random');
+                if (this.isRandom) {
+                    btn.classList.replace('bg-purple-100', 'bg-purple-600');
+                    btn.classList.replace('text-purple-700', 'text-white');
+                    this.showToast('เปิดโหมดสุ่มคำศัพท์แล้ว 🎯');
+                } else {
+                    btn.classList.replace('bg-purple-600', 'bg-purple-100');
+                    btn.classList.replace('text-white', 'text-purple-700');
+                    this.showToast('ปิดโหมดสุ่มคำศัพท์');
+                }
+            },
+
+            speakCurrentWord() {
+                if (this.filteredWords.length === 0) return;
+                const text = this.filteredWords[this.currentIndex].word;
+                
+                // กรองอักขระพิเศษเพื่อตรวจสอบภาษาไทยให้แม่นยำขึ้น
+                const cleanText = text.replace(/[\s\(\)\[\]]/g, '');
+                const isThai = /^[ก-๙]/.test(cleanText);
+                const langCode = isThai ? 'th' : 'en';
+                const ttsLangCode = isThai ? 'th-TH' : 'en-US';
+                
+                try {
+                    // ใช้ Google Translate TTS (ได้เสียงที่เป็นธรรมชาติและไม่เพี้ยน)
+                    const url = `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(text)}&tl=${langCode}&client=tw-ob`;
+                    const audio = new Audio(url);
+                    
+                    audio.play().catch(error => {
+                        console.warn("ไม่สามารถเล่นเสียงจาก Google ได้ กำลังสลับไปใช้ระบบของเครื่อง...");
+                        this.fallbackSpeak(text, ttsLangCode);
+                    });
+                } catch (err) {
+                    this.fallbackSpeak(text, ttsLangCode);
+                }
+            },
+
+            fallbackSpeak(text, langCode) {
+                window.speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = langCode;
+                utterance.rate = 0.85; 
+                window.speechSynthesis.speak(utterance);
+            },
+
+            startQuiz() {
+                if (this.filteredWords.length < 4) {
+                    this.showAlert('ต้องมีคำศัพท์ในวิชานี้อย่างน้อย 4 คำจึงจะเริ่มทำควิซได้ครับ', '⚠️');
+                    return;
+                }
+                this.quizScore = 0;
+                document.getElementById('quiz-score').innerText = this.quizScore;
+                document.getElementById('quiz-subject-text').innerText = `วิชา ${this.currentSubject}`;
+                this.navigate('quiz');
+                this.generateQuiz();
+            },
+
+            generateQuiz() {
+                const correctIndex = Math.floor(Math.random() * this.filteredWords.length);
+                const correctWord = this.filteredWords[correctIndex];
+                
+                document.getElementById('quiz-word').innerText = correctWord.word;
+
+                let choices = [correctWord.translation];
+                let loopGuard = 0;
+                while(choices.length < 4 && loopGuard < 50) {
+                    loopGuard++;
+                    const wrongIndex = Math.floor(Math.random() * this.filteredWords.length);
+                    const wrongTranslation = this.filteredWords[wrongIndex].translation;
+                    if (!choices.includes(wrongTranslation)) {
+                        choices.push(wrongTranslation);
+                    }
+                }
+
+                choices.sort(() => Math.random() - 0.5);
+
+                const choicesContainer = document.getElementById('quiz-choices');
+                choicesContainer.innerHTML = '';
+                
+                choices.forEach(choice => {
+                    const btn = document.createElement('button');
+                    btn.className = 'bg-white border-2 border-blue-100 hover:border-primary hover:bg-blue-50 text-gray-800 font-bold py-4 rounded-xl transition shadow-sm w-full text-2xl md:text-3xl';
+                    btn.innerText = choice;
+                    btn.onclick = () => this.checkQuizAnswer(choice, correctWord.translation, btn);
+                    choicesContainer.appendChild(btn);
+                });
+            },
+
+            checkQuizAnswer(selected, correct, btnElement) {
+                const buttons = document.getElementById('quiz-choices').querySelectorAll('button');
+                buttons.forEach(b => b.disabled = true);
+
+                if (selected === correct) {
+                    btnElement.classList.replace('border-blue-100', 'border-green-500');
+                    btnElement.classList.replace('hover:bg-blue-50', 'bg-green-100');
+                    btnElement.classList.add('text-green-800');
+                    this.quizScore += 10;
+                    document.getElementById('quiz-score').innerText = this.quizScore;
+                    this.showToast('✅ ถูกต้อง! รับ 10 คะแนน');
+                } else {
+                    btnElement.classList.replace('border-blue-100', 'border-red-500');
+                    btnElement.classList.replace('hover:bg-blue-50', 'bg-red-100');
+                    btnElement.classList.add('text-red-800');
+                    
+                    buttons.forEach(b => {
+                        if(b.innerText === correct) {
+                            b.classList.replace('border-blue-100', 'border-green-500');
+                            b.classList.add('bg-green-100');
+                        }
+                    });
+                }
+
+                setTimeout(() => { this.generateQuiz(); }, 2000);
+            },
+
+            renderTable(searchQuery = '') {
+                const tbody = document.getElementById('dash-table-body');
+                tbody.innerHTML = '';
+                
+                let displayWords = this.words;
+                if (searchQuery) {
+                    const q = searchQuery.toLowerCase();
+                    displayWords = this.words.filter(w => 
+                        (w.word && w.word.toLowerCase().includes(q)) || 
+                        (w.translation && w.translation.includes(q)) ||
+                        (w.subject && w.subject.includes(q))
+                    );
+                }
+
+                document.getElementById('dash-count').innerText = displayWords.length;
+
+                displayWords.forEach((item, index) => {
+                    const tr = document.createElement('tr');
+                    tr.className = "hover:bg-blue-50 border-b-2 transition";
+                    tr.innerHTML = `
+                        <td class="p-3 font-medium text-center">${index + 1}</td>
+                        <td class="p-3 font-bold text-primary text-lg">${item.word || ''}</td>
+                        <td class="p-3 font-medium text-base">${item.translation || ''}</td>
+                        <td class="p-3"><span class="bg-gray-200 px-2 py-1 rounded-md text-sm font-bold text-gray-700">${item.subject || ''}</span></td>
+                        <td class="p-3 text-center">
+                            <button onclick="app.confirmDelete(${item.id})" class="text-red-500 hover:text-red-700 bg-red-50 hover:bg-red-100 px-3 py-1.5 rounded-lg transition font-bold shadow-sm text-sm">ลบ</button>
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            },
+
+            confirmDelete(id) {
+                this.showConfirm('ลบคำศัพท์', 'คุณแน่ใจหรือไม่ที่จะลบคำศัพท์คำนี้?', () => {
+                    this.words = this.words.filter(w => w.id !== id);
+                    this.saveData();
+                    this.renderTable(document.getElementById('search-input').value);
+                    this.showToast('ลบคำศัพท์เรียบร้อยแล้ว');
+                });
+            },
+
+            confirmClearData() {
+                this.showConfirm(
+                    'ลบข้อมูลทั้งหมด', 
+                    'คำเตือน! คุณกำลังจะลบข้อมูลคำศัพท์ทั้งหมดในระบบ การกระทำนี้ไม่สามารถย้อนกลับได้ ยืนยันหรือไม่?', 
+                    () => {
+                        // ล้างข้อมูลให้เป็นค่าว่าง (ไม่มีค่าเริ่มต้นแล้ว)
+                        this.words = [];
+                        this.saveData();
+                        this.renderTable();
+                        this.showToast('ลบข้อมูลทั้งหมดเรียบร้อยแล้ว');
+                    }
+                );
+            },
+
+            handleExcelUpload(event) {
+                const file = event.target.files[0];
+                if (!file) return;
+
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const data = new Uint8Array(e.target.result);
+                        const workbook = XLSX.read(data, {type: 'array'});
+                        const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+                        const json = XLSX.utils.sheet_to_json(worksheet);
+                        
+                        if(json.length === 0) {
+                            this.showAlert('ไม่พบข้อมูลในไฟล์ Excel ที่อัปโหลด', '📂');
+                            return;
+                        }
+
+                        let newWords = [];
+                        let maxId = this.words.length > 0 ? Math.max(...this.words.map(w => w.id)) : Date.now();
+
+                        json.forEach(row => {
+                            const word = row['คำศัพท์'] || row['Word'];
+                            const translation = row['คำแปล'] || row['Translation'];
+                            const example = row['ประโยคตัวอย่าง'] || row['Example'] || '';
+                            const subject = row['วิชา'] || row['Subject'] || 'ทั่วไป';
+                            const owner = row['เจ้าของเนื้อหา'] || row['Owner'] || 'คุณครู';
+
+                            if (word && translation) {
+                                maxId++;
+                                newWords.push({
+                                    id: maxId,
+                                    word: String(word).trim(),
+                                    translation: String(translation).trim(),
+                                    example: String(example).trim(),
+                                    subject: String(subject).trim(),
+                                    owner: String(owner).trim()
+                                });
+                            }
+                        });
+
+                        if (newWords.length > 0) {
+                            // APPEND DATA: นำข้อมูลใหม่ไปต่อท้ายข้อมูลเก่า
+                            this.words = [...this.words, ...newWords];
+                            this.saveData();
+                            this.renderTable();
+                            this.showToast(`นำเข้าและเพิ่ม ${newWords.length} คำศัพท์ใหม่สำเร็จ!`);
+                        } else {
+                            this.showAlert('รูปแบบไฟล์ไม่ถูกต้อง กรุณาตรวจสอบคอลัมน์ "คำศัพท์" และ "คำแปล"', '❌');
+                        }
+                    } catch (error) {
+                        this.showAlert('เกิดข้อผิดพลาดในการอ่านไฟล์ Excel', '❌');
+                    }
+                };
+                reader.readAsArrayBuffer(file);
+                event.target.value = ''; // Reset input
+            },
+
+            exportExcel() {
+                if (this.words.length === 0) {
+                    this.showAlert('ไม่มีข้อมูลในระบบสำหรับส่งออก', '📥');
+                    return;
+                }
+
+                const exportData = this.words.map((w, i) => ({
+                    'ลำดับ': i + 1,
+                    'คำศัพท์': w.word,
+                    'คำแปล': w.translation,
+                    'ประโยคตัวอย่าง': w.example,
+                    'วิชา': w.subject,
+                    'เจ้าของเนื้อหา': w.owner
+                }));
+
+                const worksheet = XLSX.utils.json_to_sheet(exportData);
+                const workbook = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(workbook, worksheet, "Vocabulary");
+                XLSX.writeFile(workbook, "RBSS_Vocabulary.xlsx");
+            },
+
+            downloadTemplate() {
+                const templateData = [{
+                    'ลำดับ': 1, 'คำศัพท์': 'Teacher', 'คำแปล': 'คุณครู', 
+                    'ประโยคตัวอย่าง': 'The teacher is teaching.', 'วิชา': 'ภาษาอังกฤษ', 'เจ้าของเนื้อหา': 'ชื่อครู'
+                }];
+                const worksheet = XLSX.utils.json_to_sheet(templateData);
+                const workbook = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(workbook, worksheet, "Template");
+                XLSX.writeFile(workbook, "RBSS_Excel_Template.xlsx");
+            }
+        };
+
+        // เริ่มต้นการทำงาน
+        window.onload = () => {
+            app.init();
+        };
+    </script>
+</body>
+</html>
